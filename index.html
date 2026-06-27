@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ceed V5 Strategy — 2C / 2B / 2Agent</title>
+<style>
+  :root{
+    --bg:#f6f7fb;
+    --paper:#ffffff;
+    --ink:#172033;
+    --muted:#667085;
+    --line:#dfe5ef;
+    --green:#0f9f6e;
+    --green-bg:#eafaf3;
+    --blue:#2563eb;
+    --blue-bg:#eef4ff;
+    --orange:#d97706;
+    --orange-bg:#fff7ed;
+    --purple:#7c3aed;
+    --purple-bg:#f4efff;
+    --red:#dc2626;
+    --red-bg:#fff1f2;
+    --shadow:0 18px 50px rgba(16,24,40,.08);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    font-family:"Hiragino Sans","Yu Gothic UI","Noto Sans JP",system-ui,sans-serif;
+    background:var(--bg);
+    color:var(--ink);
+    line-height:1.65;
+    padding:28px 18px 72px;
+  }
+  .wrap{max-width:1220px;margin:0 auto}
+  header{
+    background:linear-gradient(135deg,#0f172a,#17375e 54%,#0f766e);
+    color:#fff;
+    border-radius:18px;
+    padding:30px 34px;
+    box-shadow:var(--shadow);
+    margin-bottom:22px;
+  }
+  .kicker{
+    font-size:12px;
+    letter-spacing:.16em;
+    text-transform:uppercase;
+    color:#a7f3d0;
+    font-weight:800;
+  }
+  h1{
+    margin:8px 0 8px;
+    font-size:32px;
+    line-height:1.22;
+    letter-spacing:0;
+  }
+  .lead{
+    max-width:920px;
+    color:#dbeafe;
+    font-size:15px;
+  }
+  .meta{
+    display:flex;
+    gap:8px;
+    flex-wrap:wrap;
+    margin-top:18px;
+  }
+  .pill{
+    display:inline-flex;
+    align-items:center;
+    min-height:28px;
+    padding:4px 11px;
+    border-radius:999px;
+    background:rgba(255,255,255,.12);
+    border:1px solid rgba(255,255,255,.22);
+    font-size:12px;
+    font-weight:800;
+    color:#fff;
+  }
+  section{
+    background:var(--paper);
+    border:1px solid var(--line);
+    border-radius:16px;
+    padding:22px 24px;
+    margin:16px 0;
+    box-shadow:0 8px 24px rgba(16,24,40,.04);
+  }
+  .section-title{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-bottom:14px;
+  }
+  .section-title .mark{
+    width:12px;
+    height:12px;
+    border-radius:4px;
+    background:var(--green);
+  }
+  h2{
+    margin:0;
+    font-size:20px;
+    line-height:1.3;
+    letter-spacing:0;
+  }
+  h3{
+    margin:0 0 7px;
+    font-size:15px;
+    line-height:1.35;
+    letter-spacing:0;
+  }
+  p{margin:0}
+  .muted{color:var(--muted)}
+  .summary{
+    display:grid;
+    grid-template-columns:1.1fr .9fr;
+    gap:16px;
+    align-items:stretch;
+  }
+  .thesis{
+    border-radius:14px;
+    padding:18px 20px;
+    background:var(--green-bg);
+    border:1px solid #bdebd6;
+  }
+  .thesis .label{
+    color:var(--green);
+    font-size:12px;
+    font-weight:800;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    margin-bottom:8px;
+  }
+  .thesis .text{
+    font-size:22px;
+    line-height:1.45;
+    font-weight:800;
+  }
+  .targets{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:10px;
+  }
+  .target{
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:14px 15px;
+    background:#fbfcff;
+  }
+  .target .date{
+    font-size:12px;
+    color:var(--muted);
+    font-weight:800;
+  }
+  .target .num{
+    font-size:28px;
+    font-weight:900;
+    line-height:1.15;
+    margin:5px 0;
+  }
+  .target .note{
+    font-size:12px;
+    color:var(--muted);
+  }
+  .loop{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:14px;
+    margin-top:16px;
+  }
+  .axis{
+    border:1px solid var(--line);
+    border-radius:15px;
+    padding:17px 18px;
+    min-height:240px;
+    position:relative;
+    overflow:hidden;
+  }
+  .axis:before{
+    content:"";
+    position:absolute;
+    top:0;
+    left:0;
+    right:0;
+    height:5px;
+  }
+  .axis.c:before{background:var(--green)}
+  .axis.b:before{background:var(--blue)}
+  .axis.a:before{background:var(--purple)}
+  .axis .tag{
+    display:inline-flex;
+    padding:2px 9px;
+    border-radius:999px;
+    font-size:11px;
+    font-weight:900;
+    margin-bottom:9px;
+  }
+  .axis.c .tag{background:var(--green-bg);color:var(--green)}
+  .axis.b .tag{background:var(--blue-bg);color:var(--blue)}
+  .axis.a .tag{background:var(--purple-bg);color:var(--purple)}
+  .axis ul{
+    margin:10px 0 0;
+    padding-left:18px;
+    color:#344054;
+    font-size:13px;
+  }
+  .axis li{margin:5px 0}
+  .flow{
+    display:grid;
+    grid-template-columns:1fr 42px 1fr 42px 1fr;
+    align-items:center;
+    gap:0;
+    margin-top:18px;
+  }
+  .flowbox{
+    border-radius:14px;
+    border:1px solid var(--line);
+    padding:14px 15px;
+    background:#fbfcff;
+    min-height:112px;
+  }
+  .flowbox b{display:block;margin-bottom:5px}
+  .arrow{
+    text-align:center;
+    color:#98a2b3;
+    font-size:24px;
+    font-weight:900;
+  }
+  .matrix{
+    display:grid;
+    grid-template-columns:1.05fr repeat(3,1fr);
+    border:1px solid var(--line);
+    border-radius:14px;
+    overflow:hidden;
+    font-size:13px;
+  }
+  .cell{
+    padding:11px 12px;
+    border-right:1px solid var(--line);
+    border-bottom:1px solid var(--line);
+    background:#fff;
+  }
+  .cell:nth-child(4n){border-right:0}
+  .cell.head{
+    background:#f8fafc;
+    font-weight:900;
+    color:#344054;
+  }
+  .cell.rowhead{
+    background:#fbfcff;
+    font-weight:900;
+  }
+  .cell.good{background:var(--green-bg)}
+  .cell.warn{background:var(--orange-bg)}
+  .cell.cool{background:var(--blue-bg)}
+  .cell.purple{background:var(--purple-bg)}
+  .cards{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:13px;
+  }
+  .card{
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:15px 16px;
+    background:#fff;
+  }
+  .card .label{
+    display:inline-block;
+    font-size:11px;
+    font-weight:900;
+    padding:2px 8px;
+    border-radius:999px;
+    margin-bottom:8px;
+  }
+  .card.green .label{background:var(--green-bg);color:var(--green)}
+  .card.blue .label{background:var(--blue-bg);color:var(--blue)}
+  .card.purple .label{background:var(--purple-bg);color:var(--purple)}
+  .card.orange .label{background:var(--orange-bg);color:var(--orange)}
+  .card ul{margin:8px 0 0;padding-left:18px;font-size:13px;color:#344054}
+  .card li{margin:5px 0}
+  .roadmap{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:12px;
+  }
+  .phase{
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:14px 15px;
+    background:#fff;
+    min-height:165px;
+  }
+  .phase .date{
+    font-size:11px;
+    color:var(--orange);
+    font-weight:900;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+  }
+  .phase h3{margin-top:5px}
+  .phase p{font-size:12.5px;color:#344054}
+  .focus{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:14px;
+  }
+  .do, .dont{
+    border-radius:14px;
+    padding:16px 18px;
+    border:1px solid var(--line);
+  }
+  .do{background:var(--green-bg)}
+  .dont{background:var(--red-bg)}
+  .do h3{color:var(--green)}
+  .dont h3{color:var(--red)}
+  .do ul, .dont ul{margin:8px 0 0;padding-left:18px;font-size:13px}
+  footer{
+    margin-top:22px;
+    padding-top:14px;
+    border-top:1px solid var(--line);
+    color:var(--muted);
+    font-size:11px;
+  }
+  @media(max-width:980px){
+    .summary,.loop,.cards,.roadmap,.focus{grid-template-columns:1fr}
+    .targets{grid-template-columns:1fr}
+    .flow{grid-template-columns:1fr}
+    .arrow{transform:rotate(90deg);padding:3px 0}
+    .matrix{grid-template-columns:1fr}
+    .cell{border-right:0}
+    .cell:nth-child(4n){border-right:0}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="kicker">CEED V5 STRATEGY DRAFT</div>
+  <h1>2C / 2B / 2Agent で見る V5 事業整理</h1>
+  <p class="lead">
+    生成AIショート動画を起点に、オーガニックアカウント運用をグロース文脈で展開する。2Cで実験し、2Bで売上化し、2Agentで運用品質と粗利を複利化するための共有用ドラフト。
+  </p>
+  <div class="meta">
+    <span class="pill">作成日: 2026-06-27</span>
+    <span class="pill">現在地: 2B 顧客 1社</span>
+    <span class="pill">8月末: 顧客 10社</span>
+    <span class="pill">12月: 継続 50社</span>
+  </div>
+</header>
+
+<section>
+  <div class="summary">
+    <div class="thesis">
+      <div class="label">Thesis</div>
+      <div class="text">Ceed は「動画を作る会社」ではなく、ショート動画で仮説検証を回し続けるグロース運用Agentを育てる会社。</div>
+    </div>
+    <div class="targets">
+      <div class="target">
+        <div class="date">現在</div>
+        <div class="num">1社</div>
+        <div class="note">初期顧客。商品・運用・レポート・人間工数を検証する起点。</div>
+      </div>
+      <div class="target">
+        <div class="date">2026年8月末</div>
+        <div class="num">10社</div>
+        <div class="note">営業検証。売れる角度、オンボーディング、初月価値を固定。</div>
+      </div>
+      <div class="target">
+        <div class="date">2026年12月</div>
+        <div class="num">50社</div>
+        <div class="note">運用システム検証。継続率、担当工数、Agent化の再現性を見る。</div>
+      </div>
+      <div class="target">
+        <div class="date">狙うニッチ</div>
+        <div class="num">No.1</div>
+        <div class="note">AIショート動画 × オーガニック運用代行 × グロース支援。</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="section-title"><span class="mark"></span><h2>1. 3つの事業ループ</h2></div>
+  <p class="muted">2C / 2B / 2Agent は別々の事業ではなく、互いに学習データと実績を供給し合う1つの循環として扱う。</p>
+
+  <div class="loop">
+    <div class="axis c">
+      <span class="tag">2C</span>
+      <h3>自社アカウント運用</h3>
+      <p class="muted">自社で大量実験し、勝ちフォーマット・実績・制作知見を作る。</p>
+      <ul>
+        <li>ジャンル別の勝ちパターンを発見</li>
+        <li>AI-only 生成の限界と改善余地を把握</li>
+        <li>2B営業で見せる実績・作例を蓄積</li>
+        <li>Agentに食わせる高頻度データを作る</li>
+      </ul>
+    </div>
+    <div class="axis b">
+      <span class="tag">2B</span>
+      <h3>法人向けグロース運用</h3>
+      <p class="muted">顧客の事業成果に接続し、V5を売上化する。</p>
+      <ul>
+        <li>ショート動画生成AI × SNS運用代行</li>
+        <li>オーガニックアカウントをグロース文脈で運用</li>
+        <li>グロース診断 → 30日立ち上げ → 3ヶ月継続</li>
+        <li>12月に継続50社へ耐える型を作る</li>
+      </ul>
+    </div>
+    <div class="axis a">
+      <span class="tag">2Agent</span>
+      <h3>運用Agentの育成</h3>
+      <p class="muted">2C/2Bの人間判断と成果データを吸収し、次回の精度と効率を上げる。</p>
+      <ul>
+        <li>顧客理解、仮説立案、動画企画を学習</li>
+        <li>生成指示、品質評価、改善提案を標準化</li>
+        <li>人間工数を逓減し、粗利を上げる</li>
+        <li>Ceed固有の運用メモリを蓄積</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="flow">
+    <div class="flowbox"><b>2C: 実験場</b><span class="muted">自社アカでフォーマット・生成方法・投稿戦略を検証する。</span></div>
+    <div class="arrow">→</div>
+    <div class="flowbox"><b>2B: 事業化</b><span class="muted">顧客案件で実成果に接続し、売上と多様な業務データを取る。</span></div>
+    <div class="arrow">→</div>
+    <div class="flowbox"><b>2Agent: 複利化</b><span class="muted">成功/失敗/人間判断をAgentに戻し、次の2C/2Bの打率を上げる。</span></div>
+  </div>
+</section>
+
+<section>
+  <div class="section-title"><span class="mark" style="background:var(--blue)"></span><h2>2. 2B の商品定義</h2></div>
+  <div class="matrix">
+    <div class="cell head">項目</div>
+    <div class="cell head">固定すること</div>
+    <div class="cell head">磨くこと</div>
+    <div class="cell head">やらないこと</div>
+
+    <div class="cell rowhead">カテゴリ</div>
+    <div class="cell good">AIショート動画グロース運用</div>
+    <div class="cell cool">SNS運用代行を、生成AIと仮説検証で再定義する</div>
+    <div class="cell warn">汎用AIコンサル、RAG/BPR、マーケ全部請負</div>
+
+    <div class="cell rowhead">入口</div>
+    <div class="cell good">グロース診断</div>
+    <div class="cell cool">初回診断の品質、示唆、次月打ち手の具体性</div>
+    <div class="cell warn">動画1本納品、単発制作、低単価コンペ</div>
+
+    <div class="cell rowhead">契約</div>
+    <div class="cell good">固定額月額 + 3ヶ月単位</div>
+    <div class="cell cool">初月価値、2ヶ月目の改善実感、3ヶ月目の継続理由</div>
+    <div class="cell warn">CPA保証、成果報酬のみ、広告運用だけの受託</div>
+
+    <div class="cell rowhead">成果</div>
+    <div class="cell good">投稿→計測→学習→次の投稿</div>
+    <div class="cell cool">顧客別の勝ちパターンDB、週次/月次レポート</div>
+    <div class="cell warn">作って終わり、投稿して終わり、感覚的な報告</div>
+  </div>
+</section>
+
+<section>
+  <div class="section-title"><span class="mark" style="background:var(--purple)"></span><h2>3. それぞれで今から磨くもの</h2></div>
+  <div class="cards">
+    <div class="card green">
+      <span class="label">2Cで磨く</span>
+      <h3>勝ちパターンの実験速度</h3>
+      <ul>
+        <li>月間imp、hit率、1本あたり制作コスト</li>
+        <li>勝ちフォーマット数、ジャンル別再現性</li>
+        <li>2B営業で使える事例と比較資料</li>
+        <li>AI-onlyで行ける範囲と人間が必要な範囲</li>
+      </ul>
+    </div>
+    <div class="card blue">
+      <span class="label">2Bで磨く</span>
+      <h3>10社→50社に耐える運用型</h3>
+      <ul>
+        <li>グロース診断、初回30日、3ヶ月継続の型</li>
+        <li>クライアント確認フロー、素材回収、承認導線</li>
+        <li>週次/月次レポートと改善提案</li>
+        <li>人間/社員/インフルエンサーを入れる制作体制</li>
+      </ul>
+    </div>
+    <div class="card purple">
+      <span class="label">2Agentで磨く</span>
+      <h3>人間判断を再現する力</h3>
+      <ul>
+        <li>顧客理解、仮説立案、企画案の採用率</li>
+        <li>品質評価、投稿結果分析、次回改善</li>
+        <li>Playbook更新数、予測と実績の一致率</li>
+        <li>1社あたり人間工数の逓減</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="section-title"><span class="mark" style="background:var(--orange)"></span><h2>4. 用途拡張の順序</h2></div>
+  <p class="muted">主軸はショート動画のまま。用途は広げるが、広告運用・CRM・SEOなどマーケ全般へは不用意に広げない。</p>
+  <div class="roadmap" style="margin-top:14px">
+    <div class="phase">
+      <div class="date">Phase 1</div>
+      <h3>CV / グロース</h3>
+      <p>物販、アプリ宣伝、SaaS、キャンペーン。最初の本丸。数字で価値を証明しやすい。</p>
+    </div>
+    <div class="phase">
+      <div class="date">Phase 2</div>
+      <h3>PR / 代表発信</h3>
+      <p>会社の思想、ニュース、実績、代表の考えを継続発信へ変換する。</p>
+    </div>
+    <div class="phase">
+      <div class="date">Phase 3</div>
+      <h3>採用広報</h3>
+      <p>社員、カルチャー、職種理解、説明会導線。人間要素を入れやすい。</p>
+    </div>
+    <div class="phase">
+      <div class="date">Phase 4</div>
+      <h3>広告 / イベント連動</h3>
+      <p>Organicの勝ち筋を広告クリエイティブ化。展示会・店舗・説明会の前後を動画化。</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="section-title"><span class="mark"></span><h2>5. 12月50社に向けたオペレーション仮説</h2></div>
+  <div class="cards">
+    <div class="card orange">
+      <span class="label">8月末まで</span>
+      <h3>10社で商品と導入を固定</h3>
+      <ul>
+        <li>診断テンプレ、初回提案、契約条件を統一</li>
+        <li>初月オンボーディングの手順を固定</li>
+        <li>週次レポートの雛形を作る</li>
+        <li>1社あたり人間工数を測り始める</li>
+      </ul>
+    </div>
+    <div class="card blue">
+      <span class="label">9-10月</span>
+      <h3>20-30社で運用分業を作る</h3>
+      <ul>
+        <li>企画、生成、レビュー、顧客対応を分業</li>
+        <li>Agentが出すべき中間成果物を固定</li>
+        <li>人間の判断理由をログ化する</li>
+        <li>用途別テンプレを増やす</li>
+      </ul>
+    </div>
+    <div class="card purple">
+      <span class="label">11-12月</span>
+      <h3>50社でAgent運用へ寄せる</h3>
+      <ul>
+        <li>顧客別メモリを整備</li>
+        <li>企画案と改善提案の自動化率を上げる</li>
+        <li>人間レビューを例外処理に寄せる</li>
+        <li>継続率と粗利で勝ち筋を判定</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="section-title"><span class="mark" style="background:var(--red)"></span><h2>6. 境界線</h2></div>
+  <div class="focus">
+    <div class="do">
+      <h3>やる</h3>
+      <ul>
+        <li>ショート動画を中心にした発信・検証・改善</li>
+        <li>生成AI動画 + 人間/社員/インフルエンサー要素</li>
+        <li>会社PR、採用広報、広告クリエイティブへの用途拡張</li>
+        <li>すべての案件データをAgent学習に戻す</li>
+      </ul>
+    </div>
+    <div class="dont">
+      <h3>やらない</h3>
+      <ul>
+        <li>動画と関係ない汎用AI導入支援を主戦場にする</li>
+        <li>SEO、CRM、MA、営業代行まで巻き取る</li>
+        <li>低単価の単発動画制作に寄せる</li>
+        <li>成果データがAgentに戻らない案件を本命化する</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<footer>
+  Ceed V5 Strategy Draft — 2C / 2B / 2Agent 整理（2026-06-27）｜
+  Source: Zack discussion, v5 product overview, B2B sales docs, 10-v5-zack-perspective docs.
+</footer>
+
+</div>
+</body>
+</html>
