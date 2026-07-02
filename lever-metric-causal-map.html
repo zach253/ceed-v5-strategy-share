@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ツマミ→指標 因果台帳 v1 — Agent性能向上の確定装置</title>
+<style>
+  :root{
+    --ink:#1e293b; --sub:#64748b; --line:#e2e8f0;
+    --done:#16a34a; --donebg:#f0fdf4;
+    --off:#0d9488; --offbg:#f0fdfa;
+    --on:#2563eb; --onbg:#eff6ff;
+    --run:#7c3aed; --runbg:#f5f3ff;
+    --todo:#94a3b8;
+  }
+  *{box-sizing:border-box}
+  body{font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;color:var(--ink);margin:0;background:#f1f5f9;font-size:13.5px;line-height:1.6}
+  header{background:#0f172a;color:#fff;padding:22px 28px}
+  header h1{margin:0;font-size:19px}
+  header p{margin:6px 0 0;color:#94a3b8;font-size:12px}
+  nav{position:sticky;top:0;background:#fff;border-bottom:1px solid var(--line);padding:8px 28px;z-index:10;display:flex;gap:6px;flex-wrap:wrap}
+  nav a{text-decoration:none;color:var(--sub);padding:5px 12px;border-radius:99px;font-size:12px;border:1px solid var(--line)}
+  nav a:hover{background:#f1f5f9;color:var(--ink)}
+  section{max-width:1200px;margin:26px auto;padding:0 20px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+  .card h2{margin:0;padding:15px 20px;font-size:16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+  .card .note{padding:10px 20px;background:#f8fafc;color:var(--sub);font-size:12.5px;border-bottom:1px solid var(--line)}
+  .chip{font-size:10px;font-weight:800;padding:3px 10px;border-radius:5px;color:#fff;letter-spacing:.5px;white-space:nowrap}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{padding:9px 12px;border-bottom:1px solid #f1f5f9;text-align:left;vertical-align:top}
+  thead th{background:#f8fafc;color:var(--sub);font-size:11px;font-weight:700;border-bottom:1px solid var(--line);white-space:nowrap}
+  .id{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .lever{font-weight:700}
+  .def{color:var(--sub);font-size:11.5px;display:block;margin-top:2px;font-weight:400}
+  .st{display:inline-block;font-size:11px;font-weight:700;padding:2px 10px;border-radius:99px;white-space:nowrap}
+  .st-done{background:#dcfce7;color:#15803d}
+  .st-run{background:#dbeafe;color:#1d4ed8}
+  .st-todo{background:#f1f5f9;color:#64748b}
+  .st-ruled{background:#fef3c7;color:#92400e}
+  .st-hot{background:#fee2e2;color:#b91c1c}
+  .metric{font-size:11px;font-weight:700;padding:1px 8px;border-radius:4px;white-space:nowrap;display:inline-block;margin:1px 2px 1px 0}
+  .m-l0{background:#eef2ff;color:#3730a3}.m-l1{background:#f0fdfa;color:#115e59}.m-l2{background:#fffbeb;color:#92400e}.m-l3{background:#fef2f2;color:#b91c1c}
+  /* 因果地図 */
+  .mapwrap{padding:24px 20px;display:grid;grid-template-columns:1fr 46px 1fr 46px 0.8fr;gap:10px;align-items:start}
+  .col h3{font-size:12px;color:var(--sub);letter-spacing:1px;margin:0 0 10px;text-align:center}
+  .node{border-radius:9px;padding:8px 12px;margin-bottom:8px;font-size:12px;font-weight:600;border:1.5px solid}
+  .n-struct{background:#f5f3ff;border-color:#c4b5fd}
+  .n-content{background:#f0fdfa;border-color:#5eead4}
+  .n-done{background:#f0fdf4;border-color:#86efac}
+  .n-mid{background:#fffbeb;border-color:#fcd34d}
+  .n-out{background:#fef2f2;border-color:#fca5a5;text-align:center;padding:14px 12px;font-size:13px;font-weight:800}
+  .node small{display:block;color:var(--sub);font-weight:500;font-size:10.5px;margin-top:2px}
+  .arrows{display:flex;flex-direction:column;justify-content:center;align-items:center;height:100%;padding-top:40px;color:#94a3b8;font-size:22px;font-weight:700}
+  .flow{background:#0f172a;color:#e2e8f0;border-radius:10px;padding:18px 22px;font-family:"SF Mono",Menlo,monospace;font-size:12.5px;line-height:2;overflow-x:auto;white-space:pre;margin:0 20px 20px}
+  .rules{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;padding:18px 20px}
+  .rule{background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+  .rule b{display:block;font-size:13px;margin-bottom:6px}
+  .rule span{color:var(--sub);font-size:12px}
+  .num{font-size:22px;font-weight:800;color:#4f46e5;display:block;margin-bottom:4px}
+  .timeline{padding:20px}
+  .tstep{display:flex;gap:14px;margin-bottom:14px}
+  .tdate{flex:0 0 90px;font-weight:800;font-size:12px;color:#4f46e5;padding-top:2px;text-align:right}
+  .tbody{flex:1;border-left:3px solid #e0e7ff;padding-left:14px;padding-bottom:4px}
+  .tbody b{font-size:13px}
+  .tbody p{margin:3px 0 0;color:var(--sub);font-size:12px}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;padding:10px 20px;font-size:11.5px;color:var(--sub);border-top:1px solid var(--line)}
+  footer{max-width:1200px;margin:30px auto 50px;padding:0 20px;color:var(--sub);font-size:11px}
+  .hl{background:#fef9c3;padding:0 3px;border-radius:3px}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>ツマミ→指標 因果台帳 v1</h1>
+  <p>Agent性能向上に効く項目の「確定装置」 ── 2026-07-02 ／ Owner: Zach ／ 執行: Badhan・駿冴 ／ 7月末に全行を確定 or 棄却に落とす</p>
+</header>
+
+<nav>
+  <a href="#rules">確定のルール</a>
+  <a href="#map">因果の全体地図</a>
+  <a href="#done">✅ 確定済み 3本</a>
+  <a href="#offline">🧪 オフライン 7本</a>
+  <a href="#online">📡 オンライン 9本</a>
+  <a href="#ops">7月の運用</a>
+</nav>
+
+<!-- ============ ルール ============ -->
+<section id="rules">
+  <div class="card">
+    <h2>確定のルール — 会議で決めない。測定で1行ずつ埋める</h2>
+    <div class="rules">
+      <div class="rule"><span class="num">1</span><b>宣言なきツマミは載せない</b><span>「動かす指標 ＋ 合格基準 ＋ 判定方法」を宣言して初めて台帳に載る。宣言できない仮説は検証不能。</span></div>
+      <div class="rule"><span class="num">2</span><b>オフライン → オンラインの順</b><span>投稿不要のjudge採点比較で先に潰す。通過分だけ投稿枠（3日窓30-40本・同時2-3仮説まで）へ。</span></div>
+      <div class="rule"><span class="num">3</span><b>Imp・CVは「結果」</b><span>最適化対象は常に per-viewer 指標（3秒残存・retention・SkipRate・遷移率）の median/p75。平均は禁止。</span></div>
+    </div>
+    <div class="legend">
+      <span>ステータス:</span>
+      <span><span class="st st-done">確定</span> 実測で因果あり</span>
+      <span><span class="st st-run">検証中</span> 走行中</span>
+      <span><span class="st st-todo">未着手</span></span>
+      <span><span class="st st-ruled">裁定済み</span> 会議判断で当面固定</span>
+      <span><span class="st st-hot">🔥 最優先</span> 他の全行の前提</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 因果地図 ============ -->
+<section id="map">
+  <div class="card">
+    <h2>因果の全体地図 — ツマミ → per-viewer指標 → 結果</h2>
+    <div class="note">左のツマミを回すと中央の指標が動き、その合成として右の結果（インプ・CV）が出る。<b>右端を直接触るツマミは存在しない</b>——だからこそ中央の指標で判定する。</div>
+    <div class="mapwrap">
+      <div class="col">
+        <h3>ツマミ（22本）</h3>
+        <div class="node n-struct">F-1 diff→ルール昇格 🔥<small>構造系 → L0採択率</small></div>
+        <div class="node n-struct">F-5 retrieval絞込み<small>構造系 → L0分散＋L2較正</small></div>
+        <div class="node n-struct">O-3 外部DB学習<small>構造系 → L2較正＋フック</small></div>
+        <div class="node n-struct" style="border-width:2.5px">O-4 予測器の改善（構造化予測＋誤差還流）<small>予測レバー① → L2較正</small></div>
+        <div class="node n-struct" style="border-width:2.5px">F-9 Best-of-N×予測器選別<small>予測レバー② → L0採択率+10pt（O-4依存）</small></div>
+        <div class="node n-struct" style="border-width:2.5px">O-10 予測ゲート<small>予測レバー③ → L3median底上げ（O-4依存）</small></div>
+        <div class="node n-content">F-8 シナリオ構造テンプレ化<small>コンテンツ系 → 接続＋選題＋方向ブレ減</small></div>
+        <div class="node n-content">F-2/O-1 フック型指定<small>コンテンツ系 → 3秒残存</small></div>
+        <div class="node n-content">F-3 分割生成＋critic<small>コンテンツ系 → retention中盤</small></div>
+        <div class="node n-content">F-4 聴解lint＋TTS<small>コンテンツ系 → SkipRate</small></div>
+        <div class="node n-content">O-6 選題ラベル学習<small>コンテンツ系 → 当たり率</small></div>
+        <div class="node n-done">C-1 CTA＋毎日ストーリー ✅<small>確定: プロフ訪問 3.9倍</small></div>
+        <div class="node n-done">C-2 Story続き誘導 ✅<small>確定: リンク遷移</small></div>
+        <div class="node n-done">C-3 コンセプト連動訴求 ✅<small>確定: 非ランダムCV</small></div>
+      </div>
+      <div class="arrows">→</div>
+      <div class="col">
+        <h3>per-viewer 指標（判定はここ）</h3>
+        <div class="node n-mid">L0 無修正採択率<small>即時 ／ =1−介入率 ／ 80%=商品化ゲート</small></div>
+        <div class="node n-mid">L1 ルーブリック5軸<small>数分 ／ フック・接続・聴解・CTA・選題</small></div>
+        <div class="node n-mid">L2 予測較正<small>3日 ／ アルゴリズム理解度の先行指標</small></div>
+        <div class="node n-mid">L3 3秒残存 median<small>3日+ ／ フックの実測</small></div>
+        <div class="node n-mid">L3 retention / SkipRate<small>3日+ ／ 接続・聴解の実測</small></div>
+        <div class="node n-mid">L3 プロフ遷移→クリック<small>3日+ ／ CV系トラック</small></div>
+      </div>
+      <div class="arrows">→</div>
+      <div class="col">
+        <h3>結果（触れない）</h3>
+        <div class="node n-out">インプレッション<small>質 × 配信ロタリー × アカ状態の合成</small></div>
+        <div class="node n-out">CV / CPI・CPA<small>2B案件のコミット達成へ</small></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 確定済み ============ -->
+<section id="done">
+  <div class="card">
+    <h2><span class="chip" style="background:var(--done)">確定済み</span> 5〜6月の実測で因果が取れている3本 — 動かさない土台</h2>
+    <div class="note">含意: <b>CV系トラックの中段（プロフ訪問〜遷移）は既に解明済み</b>。未確定の主戦場はインプ系（フック・選題）と構造系（L0/L2）。</div>
+    <table>
+      <thead><tr><th style="width:50px">#</th><th>ツマミ</th><th>動いた指標</th><th>実測</th><th>出典</th></tr></thead>
+      <tbody>
+        <tr><td class="id">C-1</td><td class="lever">全コンテンツにCTA追加＋毎日ストーリー投稿</td><td><span class="metric m-l3">プロフィール訪問率</span></td><td><b class="hl">前月比 3.9倍</b>（0.9%→3.5%）</td><td>6/10定例（5月実績）</td></tr>
+        <tr><td class="id">C-2</td><td class="lever">Reel→Story続き誘導 → 途中で切って登録誘導</td><td><span class="metric m-l3">Story完読→リンク遷移</span></td><td>「効いた導線」として運用確定</td><td>6/26定例</td></tr>
+        <tr><td class="id">C-3</td><td class="lever">アカウントコンセプト連動の商材訴求</td><td><span class="metric m-l3">CV発生（非ランダム）</span></td><td>コンセプト連動デザインでCV実例</td><td>6/10定例</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ============ オフライン ============ -->
+<section id="offline">
+  <div class="card">
+    <h2><span class="chip" style="background:var(--off)">オフライン</span> 投稿不要で確定できる9本 — judge採点の新旧比較（数時間〜数日）</h2>
+    <div class="note">やり方: 過去シナリオ100本に新旧プロンプト/構成を当てて再生成 → L0/L1で採点比較。<b>3日待たずに白黒つく</b>。ここを通過したものだけがオンライン枠に進む。</div>
+    <table>
+      <thead><tr><th style="width:50px">#</th><th>ツマミ</th><th>動く指標（宣言）</th><th>合格基準</th><th>状態</th></tr></thead>
+      <tbody>
+        <tr><td class="id">F-1</td><td class="lever">修正diff→ルール昇格ループ<span class="def">レビュー4値ログ→週次クラスタ→3回再発で昇格→翌週ゼロ確認</span></td><td><span class="metric m-l0">L0 採択率</span></td><td>昇格タグの棄却が翌週ゼロ／L0 週+2pt</td><td><span class="st st-hot">🔥 最優先・未着手</span><span class="def">ログ列追加が全行の前提</span></td></tr>
+        <tr><td class="id">F-2</td><td class="lever">フック型ライブラリ＋型指定生成<span class="def">外部DB勝ち型を分類→Plannerに型指定</span></td><td><span class="metric m-l1">L1 フック強度</span></td><td>judge 3.1→3.8以上</td><td><span class="st st-todo">未着手</span><span class="def">外部DB検証と連動</span></td></tr>
+        <tr><td class="id">F-3</td><td class="lever">分割生成＋critic連鎖<span class="def">アウトライン→カット割→接続チェック。生成時間増とのトレードオフ計測込み</span></td><td><span class="metric m-l1">L1 カット間接続</span></td><td>judge 4.0以上／棄却理由「破綻」消滅</td><td><span class="st st-todo">未着手</span></td></tr>
+        <tr><td class="id">F-4</td><td class="lever">聴解lint＋TTS読み上げjudge<span class="def">文長上限・漢語率・一文一情報の決定論チェッカー＋2段判定</span></td><td><span class="metric m-l1">L1 聴解容易性</span></td><td>judge 4.5以上</td><td><span class="st st-todo">未着手</span><span class="def">lint部分は即日実装可</span></td></tr>
+        <tr><td class="id">F-5</td><td class="lever">メモリ/コンテキスト絞り込み<span class="def">全量投入→類似上位k件retrieval。駿冴「メモリノイズ」仮説</span></td><td><span class="metric m-l0">L0 分散</span><span class="metric m-l2">L2 較正</span></td><td>同一入力10回生成の分散半減</td><td><span class="st st-todo">未着手</span></td></tr>
+        <tr><td class="id">F-6</td><td class="lever">モデル使い分けの自動化<span class="def">Claude生成→Codexレビュー→自動修正（Tomo手動手順のパイプライン化）</span></td><td><span class="metric m-l1">L1 接続</span><span class="metric m-l0">L0</span></td><td>人間の大幅修正率が半減</td><td><span class="st st-todo">未着手</span></td></tr>
+        <tr><td class="id">F-7</td><td class="lever">プレイブック制約の強度<span class="def">縛る ⇔ 自由の比較</span></td><td><span class="metric m-l0">L0 分散</span></td><td>制約なし群の採択率が同等以上</td><td><span class="st st-ruled">裁定済み: 当面縛る</span><span class="def">6/30決定。中長期に再訪</span></td></tr>
+        <tr style="background:#fdf4ff"><td class="id">F-8</td><td class="lever">シナリオ構造テンプレ化<span class="def">勝ち動画をナラティブ構造に分解→構造ライブラリ→構造指定生成。フック「型指定」のシナリオ全体版（v1で欠落→追加）</span></td><td><span class="metric m-l1">L1 接続＋選題</span><span class="metric m-l0">L0</span></td><td>judge総合+0.5／方向ブレ棄却の半減</td><td><span class="st st-todo">未着手</span></td></tr>
+        <tr style="background:#fdf4ff"><td class="id">F-9</td><td class="lever">Best-of-N候補生成×予測器選別<span class="def">1本につきN候補生成→事前予測で選別→上位のみレビューへ（予測のレバー化②）</span></td><td><span class="metric m-l0">L0 採択率</span></td><td>選別群の無修正採択率が非選別比+10pt</td><td><span class="st st-todo">未着手</span><span class="def">O-4依存</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ============ オンライン ============ -->
+<section id="online">
+  <div class="card">
+    <h2><span class="chip" style="background:var(--on)">オンライン</span> 投稿枠が必要な10本 — 同一アカ内A/B・median/p75・3日窓</h2>
+    <div class="note">投稿枠は希少資源（3日窓で30-40本上限・同時2-3仮説まで）。<b>検証中3本が既に走ってる</b>。オフライン通過分から優先度順に投入。</div>
+    <table>
+      <thead><tr><th style="width:50px">#</th><th>ツマミ</th><th>動く指標（宣言）</th><th>合格基準</th><th>状態</th></tr></thead>
+      <tbody>
+        <tr><td class="id">O-3</td><td class="lever">外部DB学習<span class="def">外部投稿100本＋自社過去投稿→1アカ運用でスモール検証</span></td><td><span class="metric m-l1">L1 フック</span><span class="metric m-l2">L2 較正</span><span class="metric m-l3">L3 残存</span></td><td>L2的中率 +10pt</td><td><span class="st st-run">検証中</span><span class="def">6/30合意・木曜開始</span></td></tr>
+        <tr><td class="id">O-7</td><td class="lever">Story-Reel紐付け投稿</td><td><span class="metric m-l3">プロフ遷移→クリック→CV</span></td><td>CV系ファネル中段 +20%</td><td><span class="st st-run">検証中</span><span class="def">駿冴 実装済み</span></td></tr>
+        <tr><td class="id">O-8</td><td class="lever">発火cadence 3日に1回<span class="def">1回発火で翌3日分・1日1投稿。小太郎アカで実験</span></td><td><span class="metric m-l3">配信初速</span>＋運用コスト</td><td>データ蓄積量/工数比が1日1回比で改善</td><td><span class="st st-run">検証中</span><span class="def">6/30決定</span></td></tr>
+        <tr><td class="id">O-1</td><td class="lever">フック型指定の実投稿</td><td><span class="metric m-l3">3秒残存 median</span></td><td>+3pt以上</td><td><span class="st st-todo">未着手</span><span class="def">F-2通過が前提</span></td></tr>
+        <tr><td class="id">O-2</td><td class="lever">冒頭SFX/サウンド型の変更</td><td><span class="metric m-l3">3秒残存</span></td><td>+3pt以上</td><td><span class="st st-todo">断片実績→記録に載せ再確認</span></td></tr>
+        <tr><td class="id">O-4</td><td class="lever">構造化予測の強制＋誤差還流<span class="def">Imp帯3択＋根拠参照ID→3日後照合→誤差原因をメモリへ</span></td><td><span class="metric m-l2">L2 予測的中率</span></td><td>4週で40%台→60%台</td><td><span class="st st-todo">未着手</span></td></tr>
+        <tr><td class="id">O-5</td><td class="lever">CEO任せ切り<span class="def">変えられない変数（目標imp/CV）だけ渡して1週間〜任せる</span></td><td><span class="metric m-l2">L2 較正の維持</span></td><td>任せ切り週の的中率が非任せ週と同等</td><td><span class="st st-todo">未着手</span><span class="def">O-4の計測が先。6/26持ち越し</span></td></tr>
+        <tr><td class="id">O-6</td><td class="lever">選題の採択ラベル学習<span class="def">Planner20テーマ→採択/棄却＋理由→few-shot化</span></td><td><span class="metric m-l1">選題採択率</span>＋事後成績</td><td>採択率 7/20→14/20</td><td><span class="st st-todo">未着手</span><span class="def">6/12フローに理由列追加のみ</span></td></tr>
+        <tr><td class="id">O-9</td><td class="lever">仮説#31: フレーム分解模倣 vs 自社パイプライン<span class="def">外部標準手法とのベンチマーク＝堀の位置を測定で確定</span></td><td><span class="metric m-l1">L1 全軸</span><span class="metric m-l3">L3 残存</span></td><td>同等なら該当工程の自社開発停止</td><td><span class="st st-todo">未着手（7月中）</span></td></tr>
+        <tr style="background:#fdf4ff"><td class="id">O-10</td><td class="lever">予測ゲート<span class="def">事前予測が閾値未満のシナリオは投稿せず再生成（予測のレバー化③）。的中率50%未満でゲートすると良品を捨てるためO-4が先</span></td><td><span class="metric m-l3">L3 全段 median</span></td><td>ゲートあり群のmedian imp帯+1段</td><td><span class="st st-todo">未着手</span><span class="def">O-4依存</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ============ 運用 ============ -->
+<section id="ops">
+  <div class="card">
+    <h2>7月の消化運用 — 確定までの動き方</h2>
+    <div class="timeline">
+      <div class="tstep"><div class="tdate">今週</div><div class="tbody"><b>F-1 ログ列追加（🔥最優先）→ F-4 lint即日 → F-2/F-3 オフライン一括判定</b><p>F-1が無いと他の全改善が「勘」に戻る。全ループの燃料。</p></div></div>
+      <div class="tstep"><div class="tdate">毎週</div><div class="tbody"><b>判定結果→KPI週次シート反映→台帳ステータス更新をcommit</b><p>更新履歴そのものが「検証速度」の証跡になる。</p></div></div>
+      <div class="tstep"><div class="tdate">次回ad会議</div><div class="tbody"><b>Badhanの仮説30個リストと台帳を突合・マージ</b><p>台帳に無い仮説は宣言（指標＋基準）を付けて追加。重複は統合。</p></div></div>
+      <div class="tstep"><div class="tdate">7月末</div><div class="tbody"><b>全行を「確定」or「棄却」に落とす</b><p>確定行の集合 ＝ Agent性能向上に効く項目の確定リスト ＝ <span class="hl">8月以降の開発優先度がそのまま出る</span>。</p></div></div>
+    </div>
+    <div class="flow">残タスク（要チーム確認）
+ 1. L1 judgeの実装形（プロンプト・採点例・人間抽検10%）……… 駿冴・次サイクル
+ 2. O-9ベンチマークのタスク定義（再現対象の勝ち動画選定）…… 駿冴＋Zach・7月中
+ 3. オンラインA/B用アカウントの固定割当（11アカ内から）……… Badhan・今週</div>
+  </div>
+</section>
+
+<footer>
+  ツマミ→指標 因果台帳 v1（2026-07-02）。MD正本: docs/10-v5-zack-perspective/08-lever-metric-causal-map.md ／ 評価スタック仕様: ceed-knowledge 新規設計/2026-07-02-1400 ／ KPIシート構造: business/kpi-sheet-v3-mockup-20260702.html
+</footer>
+
+</body>
+</html>
